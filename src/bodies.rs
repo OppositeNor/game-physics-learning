@@ -137,15 +137,19 @@ pub fn intersect<'a>(body_a: &'a mut Body, body_b: &'a mut Body, contact: &mut C
 
 pub fn resolve_contact(contact: &mut Contact) {
     if let (Some(a), Some(b)) = (&mut contact.a, &mut contact.b ){
-        a.linear_velocity = Vec3::ZERO;
-        b.linear_velocity = Vec3::ZERO;
+        let denom = 1.0 / (a.inv_mass + b.inv_mass);
+        
+        // Calculate the collision impulse
+        let v_a_b = a.linear_velocity - b.linear_velocity;
+        let impulse_val: f32 = 2.0 * (v_a_b.dot(contact.normal)) * denom;
+        let impulse = contact.normal * impulse_val;
+        a.apply_impulse_linear(&(-impulse));
+        b.apply_impulse_linear(&impulse);
 
-        let denom = 1.0f32 / (a.inv_mass + b.inv_mass);
-        let t_a = a.inv_mass / denom;
-        let t_b = b.inv_mass / denom;
-
+        let t_a = a.inv_mass * denom;
+        let t_b = b.inv_mass * denom;
         let delta = contact.pt_on_b_ws - contact.pt_on_a_ws;
-        a.position += delta * t_a;
-        b.position -= delta * t_b;
+        a.position += t_a * delta;
+        b.position -= t_b * delta;
     }
 }

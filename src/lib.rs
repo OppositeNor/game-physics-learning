@@ -1,4 +1,6 @@
 pub mod bodies;
+mod skybox;
+pub use skybox::SkyboxPlugin;
 use bevy::{prelude::*};
 use bodies::{Body, Sphere};
 
@@ -19,14 +21,16 @@ impl Scene {
     }
 
     pub fn initialize(&mut self) {
+        // Small sphere
         let body = bodies::Body {
-            position: Vec3::new(0.0, 1.0, 0.0),
+            position: Vec3::new(0.0, 3.0, 0.0),
             orientation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
             linear_velocity: Vec3::ZERO,
             inv_mass: 1.0,
             shape: Box::new(Sphere::new(1.0)),
         };
         self.bodies.push(body);
+        // Ground
         let body = bodies::Body {
             position: Vec3::new(0.0, -1000.0, 0.0),
             orientation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
@@ -45,6 +49,10 @@ impl Scene {
             body.apply_impulse_linear(&impulse);
         }
 
+        for body in &mut self.bodies {
+            body.position += body.linear_velocity * delta;
+        }
+
         for i in 0..self.bodies.len() {
             let (left, right) = self.bodies.split_at_mut(i+1);
             let body1 = &mut left[i];
@@ -58,10 +66,6 @@ impl Scene {
                 }
             }
         }
-
-        for body in &mut self.bodies {
-            body.position += body.linear_velocity;
-        }
     }
 
     // Setup.
@@ -69,10 +73,18 @@ impl Scene {
         scene: ResMut<Scene>,
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>) {
+        mut materials: ResMut<Assets<StandardMaterial>>,
+        asset_server: Res<AssetServer>,
+    ) {
         commands.spawn((
             Camera3d::default(),
-            Transform::from_xyz(2.0, 2.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
+            bevy::camera::Hdr,
+            skybox::Panorama(asset_server.load_builder()
+                .with_settings(|settings: &mut bevy::image::HdrTextureLoaderSettings| {
+                    settings.asset_usage = bevy::asset::RenderAssetUsages::MAIN_WORLD;
+                })
+                .load("tree_lined_driveway_4k.hdr")),
+            Transform::from_xyz(20.0, 25.0, 50.0).looking_at(Vec3::ZERO, Vec3::Y),
         ));
         for (index, body) in scene.bodies.iter().enumerate() {
             body.setup(index, &mut commands, &mut meshes, &mut materials);
